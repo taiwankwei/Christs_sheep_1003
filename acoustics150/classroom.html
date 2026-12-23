@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-Hant"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>軌道聲學實驗室</title>
+<style>
+*{box-sizing:border-box}body{background:#061524;color:#e9f5ff;font:17px/1.65 "Microsoft JhengHei",sans-serif;margin:auto;max-width:1480px;padding:3vw}header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:22px}h1{margin:0 auto 0 0;font-size:1.75rem}button{border:1px solid #4d7993;background:#0d283d;color:#d1e9fa;border-radius:6px;padding:9px 14px;font:inherit;cursor:pointer}button:hover,button.on{color:#061524;background:#68ead0}section{display:grid;grid-template-columns:2fr 1fr;gap:28px}video{width:100%;background:black}nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}aside{border-left:2px solid #285270;padding-left:22px}h2{margin:0;color:#59ebc9;font-size:1.3rem}label{display:block;margin-top:15px}input,svg{width:100%;accent-color:#59ebc9}output{color:#ffbf6a;font-size:1.2rem;font-weight:bold}small,p{color:#bed1df}footer{border-top:1px solid #285270;margin-top:18px;padding-top:15px}a{color:#59ebc9}@media(max-width:960px){section{display:block}aside{padding:0;border:0}}
+</style>
+<header><h1>軌道聲學實驗室</h1><button id="one" onclick="lesson(0)">01　直線、彎道與共振</button><button id="two" onclick="lesson(1)">02　路線型式與 FST</button></header>
+<section><div><video controls playsinline id="v"></video><nav id="jumps"></nav><p id="hint"></p></div>
+<aside><h2 id="head"></h2><p id="intro"></p>
+<label>激振頻率　<b id="fq"></b><input id="freq" type="range" min="1" max="40" step=".25" value="10"></label>
+<label>阻尼比　<b id="zq"></b><input id="z" type="range" min="2" max="25" value="5"></label>
+<svg viewBox="0 0 400 195" aria-label="頻率響應曲線"><path stroke="#61849a" d="M25 8 V165 H388" fill="none"/><path id="unity" stroke="#839db4" stroke-dasharray="4 4"/><path id="plot" fill="none" stroke="#56e1c3" stroke-width="3"/><circle id="mark" r="6" fill="#ffc172"/><g fill="#c5d9e5" font-size="12"><text x="22" y="184">0</text><text x="195" y="184">20</text><text x="348" y="184">40 Hz</text><text id="ymax" x="0" y="14"/></g></svg>
+<output id="out"></output><p id="reason"></p>
+<small>單自由度、固定基座、簡諧力。圖形為理論模型，阻尼比是假設值。拖曳滑桿只會改變右側模型。</small></aside></section>
+<footer><a href="notes.md">講義與資料頁碼</a>　｜　每片 2 分 30 秒　 ·　影響 60 秒　 ·　預測 30 秒　 ·　防制 60 秒</footer>
+<script>
+let get=id=>document.getElementById(id),v=get('v'),f=get('freq'),z=get('z'),B=0
+function jump(s){v.currentTime=s;v.play().catch(e=>{if(e.name!=='AbortError')throw e})}
+function lesson(n){
+ v.pause();B=n;v.src=(B?'fst':'curve')+'.mp4'
+ get('one').className=B?'':'on';get('two').className=B?'on':''
+ get('jumps').innerHTML=(B?[[0,'高架'],[20,'平面'],[35,'地下'],[60,'預測'],[90,'防制'],[115,'FST 測試'],[140,'插入損失']]:[[0,'直線'],[20,'彎道'],[45,'樓板'],[60,'預測'],[90,'防制'],[115,'隔音牆'],[135,'共振峰']]).map(([s,t])=>'<button onclick="jump('+s+')">'+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' '+t+'</button>').join('')
+ get('hint').textContent=B?'先看 1:55 的敲擊試驗，再看 2:10 的動態量測。哪一個能辨認道板的自然頻率？哪一個用來評估列車通過時的實際影響？':'在 0:50 暫停。先把激振頻率調到 8 Hz，然後把阻尼比從 5% 改成 10%。同樣大小的外力下，樓板位移改變多少？'
+ get('head').textContent=B?'道板實驗｜力傳遞率':'樓板實驗｜動態放大因子'
+ get('intro').textContent=B?'借用下行 017 號道板的垂直峰值 14.25 Hz 作為模型自然頻率。試試 14.25 Hz 與 30 Hz。':'假設樓板自然頻率為 8 Hz。列車速度 20 m/s，起伏間距 2 m，激振頻率為 10 Hz。'
+ f.value=B?14.25:10;z.value=B?10:5;update()}
+function update(){
+ let x=+f.value,b=+z.value/100,fn=B?14.25:8
+ let mag=h=>{let r=h/fn;return Math.hypot(1,B?2*b*r:0)/Math.hypot(1-r*r,2*b*r)}
+ let ceil=Math.ceil(1/(2*b))+1,X=h=>25+h*9,Y=h=>165-154*mag(h)/ceil
+ get('plot').setAttribute('d',Array.from({length:801},(_,k)=>(k?'L':'M')+X(k/20)+' '+Y(k/20)).join(' '))
+ get('unity').setAttribute('d','M25 '+(165-154/ceil)+'h360')
+ get('mark').setAttribute('cx',X(x));get('mark').setAttribute('cy',Y(x))
+ get('ymax').textContent=ceil;get('fq').textContent=x+' Hz';get('zq').textContent=z.value+'%'
+ get('out').textContent=(B?'傳遞力 ÷ 外力':'動態位移 ÷ 靜態位移')+' = '+mag(x).toFixed(2)
+ get('reason').textContent=B?'理論分界約 20.15 Hz。'+(mag(x)<1?'此時傳力小於外力。':'此時傳力尚未降低。')+' 此值不能直接當作現場插入損失。':'頻率比為 '+(x/fn).toFixed(2)+'。頻率比等於 1 時，動態放大因子為阻尼比兩倍的倒數。'}
+f.oninput=z.oninput=update;lesson(0)
+</script></html>
